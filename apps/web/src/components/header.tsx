@@ -77,6 +77,9 @@ export default function Header() {
     <div>
       <div className="flex flex-row items-center justify-between px-2 py-1">
         <nav className="flex gap-4 text-lg">
+          <a href="https://food.tgrace.dev" className="font-semibold" aria-label="Grace Recipes home">
+            Grace Recipes
+          </a>
           {links.map(({ to, label }) => {
             if (to[0] === "/") {
               return (
