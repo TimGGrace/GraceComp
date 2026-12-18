@@ -31,7 +31,9 @@ function getEnv(name: string): string | undefined {
   return undefined;
 }
 
-const baseUrl = getEnv("VITE_BETTER_AUTH_URL") ?? "http://localhost:3001";
+const baseUrl = getEnv("BETTER_AUTH_URL")
+  ?? getEnv("VITE_BETTER_AUTH_URL")
+  ?? (process.env.NODE_ENV === "production" ? "https://food.tgrace.dev" : "http://localhost:3001");
 const googleClientId = getEnv("VITE_GOOGLE_CLIENT_ID") ?? "";
 const googleClientSecret = getEnv("VITE_GOOGLE_CLIENT_SECRET") ?? "";
 const allowedUsersFilePath = getEnv("VITE_ALLOWED_USERS_FILE") ?? "./src/auth/allowed-users.json";
