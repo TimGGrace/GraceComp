@@ -22,6 +22,12 @@ export default function Header() {
 
   const { data: session, isPending, refetch } = authClient.useSession();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!session?.user) { setIsAdmin(false); return; }
+    void fetch("/api/admin-users").then((response) => setIsAdmin(response.ok)).catch(() => setIsAdmin(false));
+  }, [session?.user]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -89,6 +95,7 @@ export default function Header() {
             return null;
           })}
           {isAuthenticated? <Link to="/newRecipe">Add</Link> : null}
+          {isAuthenticated && isAdmin ? <Link to="/admin">Admin</Link> : null}
         </nav>
         <div className="flex gap-4">
           <div className="flex items-center gap-2">

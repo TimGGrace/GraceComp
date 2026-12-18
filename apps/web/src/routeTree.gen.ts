@@ -10,12 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as NewRecipeRouteImport } from './routes/newRecipe'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiRecipesRouteImport } from './routes/api/recipes'
 import { Route as ApiAuthRouteImport } from './routes/api/auth'
+import { Route as ApiAdminUsersRouteImport } from './routes/api/admin-users'
 
 const NewRecipeRoute = NewRecipeRouteImport.update({
   id: '/newRecipe',
   path: '/newRecipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -23,40 +31,81 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRecipesRoute = ApiRecipesRouteImport.update({
+  id: '/api/recipes',
+  path: '/api/recipes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthRoute = ApiAuthRouteImport.update({
   id: '/api/auth',
   path: '/api/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminUsersRoute = ApiAdminUsersRouteImport.update({
+  id: '/api/admin-users',
+  path: '/api/admin-users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/newRecipe': typeof NewRecipeRoute
+  '/api/admin-users': typeof ApiAdminUsersRoute
   '/api/auth': typeof ApiAuthRoute
+  '/api/recipes': typeof ApiRecipesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/newRecipe': typeof NewRecipeRoute
+  '/api/admin-users': typeof ApiAdminUsersRoute
   '/api/auth': typeof ApiAuthRoute
+  '/api/recipes': typeof ApiRecipesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/newRecipe': typeof NewRecipeRoute
+  '/api/admin-users': typeof ApiAdminUsersRoute
   '/api/auth': typeof ApiAuthRoute
+  '/api/recipes': typeof ApiRecipesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/newRecipe' | '/api/auth'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/newRecipe'
+    | '/api/admin-users'
+    | '/api/auth'
+    | '/api/recipes'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/newRecipe' | '/api/auth'
-  id: '__root__' | '/' | '/newRecipe' | '/api/auth'
+  to:
+    | '/'
+    | '/admin'
+    | '/newRecipe'
+    | '/api/admin-users'
+    | '/api/auth'
+    | '/api/recipes'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/newRecipe'
+    | '/api/admin-users'
+    | '/api/auth'
+    | '/api/recipes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   NewRecipeRoute: typeof NewRecipeRoute
+  ApiAdminUsersRoute: typeof ApiAdminUsersRoute
   ApiAuthRoute: typeof ApiAuthRoute
+  ApiRecipesRoute: typeof ApiRecipesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,11 +117,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NewRecipeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/recipes': {
+      id: '/api/recipes'
+      path: '/api/recipes'
+      fullPath: '/api/recipes'
+      preLoaderRoute: typeof ApiRecipesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth': {
@@ -82,13 +145,23 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin-users': {
+      id: '/api/admin-users'
+      path: '/api/admin-users'
+      fullPath: '/api/admin-users'
+      preLoaderRoute: typeof ApiAdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   NewRecipeRoute: NewRecipeRoute,
+  ApiAdminUsersRoute: ApiAdminUsersRoute,
   ApiAuthRoute: ApiAuthRoute,
+  ApiRecipesRoute: ApiRecipesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

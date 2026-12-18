@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config as loadEnvFile } from "dotenv";
 import { betterAuth } from "better-auth";
@@ -36,7 +37,7 @@ const googleClientSecret = getEnv("VITE_GOOGLE_CLIENT_SECRET") ?? "";
 const allowedUsersFilePath = getEnv("VITE_ALLOWED_USERS_FILE") ?? "./src/auth/allowed-users.json";
 const authSecret = getEnv("BETTER_AUTH_SECRET") ?? getEnv("VITE_BETTER_AUTH_SECRET") ?? "gracecomp-local-development-secret";
 
-function resolveAllowedUsersFilePath() {
+export function resolveAllowedUsersFilePath() {
   if (!allowedUsersFilePath) {
     return path.resolve(process.cwd(), "src/auth/allowed-users.json");
   }
@@ -49,22 +50,46 @@ function resolveAllowedUsersFilePath() {
 type AllowedUsersFile = {
   allowedUsers?: string[];
   allowedEmails?: string[];
+  admin?: string[];
 };
 
-function getAllowedUsers(): string[] {
+function getAllowedUsersFile(): AllowedUsersFile {
   const filePath = resolveAllowedUsersFilePath();
 
   if (!existsSync(filePath)) {
     throw new Error(`Missing authorized users file at ${filePath}`);
   }
 
-  const parsed = JSON.parse(readFileSync(filePath, "utf-8")) as AllowedUsersFile;
-  const emails = parsed.allowedUsers ?? parsed.allowedEmails ?? [];
+  return JSON.parse(readFileSync(filePath, "utf-8")) as AllowedUsersFile;
+}
 
+function normalizeEmails(emails: string[] = []) {
   return emails.map((email) => email.trim().toLowerCase()).filter(Boolean);
 }
 
-function isAllowedEmail(email?: string | null) {
+export function getAllowedUsers(): string[] {
+  const parsed = getAllowedUsersFile();
+  const emails = parsed.allowedUsers ?? parsed.allowedEmails ?? [];
+
+  return normalizeEmails([...emails, ...(parsed.admin ?? [])]);
+}
+
+export function isAdminEmail(email?: string | null) {
+  if (!email) return false;
+  return normalizeEmails(getAllowedUsersFile().admin).includes(email.trim().toLowerCase());
+}
+
+export async function addAllowedEmail(email: string) {
+  const filePath = resolveAllowedUsersFilePath();
+  const parsed = getAllowedUsersFile();
+  const allowedUsers = normalizeEmails(parsed.allowedUsers ?? parsed.allowedEmails);
+  const admin = normalizeEmails(parsed.admin);
+  if (!allowedUsers.includes(email) && !admin.includes(email)) allowedUsers.push(email);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, `${JSON.stringify({ ...parsed, allowedUsers, admin }, null, 2)}\n`, "utf8");
+}
+
+export function isAllowedEmail(email?: string | null) {
   if (!email) return false;
   return getAllowedUsers().includes(email.trim().toLowerCase());
 }

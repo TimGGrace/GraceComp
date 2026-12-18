@@ -1,251 +1,141 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
+
 import { Button } from "@GraceRecipe/ui/components/button";
-import {toast} from 'sonner'
-import {zodResolver} from "@hookform/resolvers/zod";
-import {Input} from "@GraceRecipe/ui/components/input";
-import {Textarea} from "@GraceRecipe/ui/components/textarea";
-import {Separator} from "@GraceRecipe/ui/components/separator";
-import {
-  Field,
-  FieldError,
-  FieldSet,
-  FieldGroup,
-  FieldLabel,
-  FieldDescription
-} from "@GraceRecipe/ui/components/field";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle
-} from "@GraceRecipe/ui/components/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@GraceRecipe/ui/components/card";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet } from "@GraceRecipe/ui/components/field";
+import { Input } from "@GraceRecipe/ui/components/input";
+import { Separator } from "@GraceRecipe/ui/components/separator";
+import { Textarea } from "@GraceRecipe/ui/components/textarea";
+import { authClient } from "../server/auth-client";
+import Loader from "../components/loader";
 
-import { z } from "zod"
-const formSchema = z.object(
-  {
-    title: z.string().min(1,{message:"Recipe title cannot be blank."}),
-      section: z.string().min(1,{message:"Recipe section cannot be blank."}),
-      creditAuthor: z.string(),
-      creditLink: z.string(),
-      ingredients: z.string().min(1,{message:"Ingredients cannot be blank."}),
-      instructions: z.string().min(1,{message:"Instructions cannot be blank."})
-  })
+const formSchema = z.object({
+  title: z.string().trim().min(1, "Recipe title cannot be blank."),
+  section: z.string().trim().min(1, "Recipe section cannot be blank."),
+  creditAuthor: z.string(),
+  creditLink: z.string(),
+  ingredients: z.string().trim().min(1, "Ingredients cannot be blank."),
+  instructions: z.string().trim().min(1, "Instructions cannot be blank."),
+});
 
-export const Route = createFileRoute('/newRecipe')({
-  component: RouteComponent,
-})
+type RecipeFormValues = z.infer<typeof formSchema>;
+
+export const Route = createFileRoute("/newRecipe")({ component: RouteComponent });
 
 function RouteComponent() {
-    return (
-        <main id="display-area">
-            <NewRecipeForm />
-        </main>
-    )
+  const { data: session, isPending } = authClient.useSession();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isPending && !session?.user) {
+      void navigate({ to: "/", replace: true });
+    }
+  }, [isPending, navigate, session?.user]);
+
+  if (isPending) return <Loader />;
+  if (!session?.user) return null;
+
+  return (
+    <main id="display-area" className="p-4">
+      <NewRecipeForm />
+    </main>
+  );
 }
 
-
-
 function NewRecipeForm() {
-  const onSubmit = async (value: z.infer<typeof formSchema>) => {
-      toast("You submitted the following values:",{
-        description: (
-          <pre className="mt-2 w-[320px] overflow-x-auto rounded-md bg-slate-950 p-4">
-            <code className="text-white">{JSON.stringify(value, null, 2)}</code>
-          </pre>
-        ),
-        position: "bottom-right",
-        classNames: {
-          content: "flex flex-col gap-2"
-        }
-      })
-    };
+  const navigate = useNavigate();
+  const form = useForm<RecipeFormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { title: "", section: "", creditAuthor: "", creditLink: "", ingredients: "", instructions: "" },
+  });
 
-  const form = useForm({
-    defaultValues: {
-      title: "",
-      section: "",
-      creditAuthor: "",
-      creditLink: "",
-      ingredients: "",
-      instructions: ""
-    },
-    mode:"onSubmit",
-      })
+  const onSubmit = async (value: RecipeFormValues) => {
+    try {
+      const response = await fetch("/api/recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(value),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not save the recipe.");
+      toast.success("Recipe added", { description: `Saved to ${result.section}.`, position: "bottom-right" });
+      form.reset();
+      await navigate({ to: "/" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the recipe.", { position: "bottom-right" });
+    }
+  };
 
-    return (
-      <Card className="max-w-3xl">
-        <CardHeader>
-          <CardTitle>New Recipe</CardTitle>
-          <CardDescription>Let's add something tasty to the site!</CardDescription>
-        </CardHeader>
-        <Separator />
-        <CardContent>
-          
-          <form
-            id="new-recipe-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              form.handleSubmit(onSubmit);
-            }
-          }
-          >
+  return (
+    <Card className="mx-auto max-w-3xl">
+      <CardHeader>
+        <CardTitle>New Recipe</CardTitle>
+        <CardDescription>Add the recipe details and its source.</CardDescription>
+      </CardHeader>
+      <Separator />
+      <CardContent>
+        <form id="new-recipe-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FieldSet>
             <FieldDescription>Recipe Details</FieldDescription>
             <FieldGroup>
-              <Controller
-              name="title"
-              control={form.control}
-              render={({field, fieldState}) => {
-              return (
-              <Field data-invalid={fieldState.invalid}>
-                <Input 
-                  id={field.name} 
-                  name={field.name} 
-                  defaultValue=""
-                  required
-                  placeholder="Recipe Title"
-                  autoComplete="off"
-                  aria-invalid={fieldState.invalid} />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
+              <Controller name="title" control={form.control} render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor={field.name}>Recipe title</FieldLabel>
+                  <Input {...field} id={field.name} placeholder="Recipe title" aria-invalid={fieldState.invalid} />
+                  {fieldState.error && <FieldError errors={[fieldState.error]} />}
                 </Field>
-              )
-              } } />
-            </FieldGroup>
-            <FieldGroup>
-              <Controller
-              name="section"
-              control={form.control}
-              render={({field, fieldState}) => {
-              return (
-              <Field data-invalid={fieldState.invalid}>
-                <Input 
-                  id={field.name} 
-                  name={field.name} 
-                  required
-                  defaultValue=""
-                  placeholder="Recipe Section"
-                  autoComplete="off"
-                  aria-invalid={fieldState.invalid} />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
+              )} />
+              <Controller name="section" control={form.control} render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor={field.name}>Recipe section</FieldLabel>
+                  <Input {...field} id={field.name} placeholder="Recipe section" aria-invalid={fieldState.invalid} />
+                  {fieldState.error && <FieldError errors={[fieldState.error]} />}
                 </Field>
-              )
-              } } />
+              )} />
             </FieldGroup>
           </FieldSet>
-          <Separator /><br />
+          <Separator />
           <FieldSet>
             <FieldDescription>Recipe Credit</FieldDescription>
             <FieldGroup>
-              <Controller
-              name="creditAuthor"
-              control={form.control}
-              render={({field, fieldState}) => {
-              return (
-              <Field data-invalid={fieldState.invalid}>
-                <Input 
-                  id={field.name} 
-                  name={field.name} 
-                  required
-                  defaultValue=""
-                  placeholder="Author"
-                  autoComplete="off"
-                  aria-invalid={fieldState.invalid} />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-                </Field>
-              )
-              } } />
-            </FieldGroup>
-            <FieldGroup>
-              <Controller
-              name="creditLink"
-              control={form.control}
-              render={({field, fieldState}) => {
-              return (
-              <Field data-invalid={fieldState.invalid}>
-                <Input 
-                  id={field.name} 
-                  name={field.name} 
-                  required
-              defaultValue=""
-                  placeholder="Credit Link"
-                  autoComplete="off"
-                  aria-invalid={fieldState.invalid} />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-                </Field>
-              )
-              } } />
+              <Controller name="creditAuthor" control={form.control} render={({ field }) => (
+                <Field><FieldLabel htmlFor={field.name}>Author</FieldLabel><Input {...field} id={field.name} placeholder="Author" /></Field>
+              )} />
+              <Controller name="creditLink" control={form.control} render={({ field }) => (
+                <Field><FieldLabel htmlFor={field.name}>Credit link</FieldLabel><Input {...field} id={field.name} type="url" placeholder="https://" /></Field>
+              )} />
             </FieldGroup>
           </FieldSet>
-          <Separator /><br />
-          <FieldGroup>
-            <Controller
-            name="ingredients"
-            control={form.control}
-            render={({field, fieldState}) => {
-            return (
+          <Separator />
+          <Controller name="ingredients" control={form.control} render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <Textarea 
-                id={field.name} 
-                name={field.name} 
-                defaultValue=""
-                required
-                placeholder="Ingredients"
-                autoComplete="off"
-                aria-invalid={fieldState.invalid} />
+              <FieldLabel htmlFor={field.name}>Ingredients</FieldLabel>
+              <Textarea {...field} id={field.name} placeholder="One ingredient per line" aria-invalid={fieldState.invalid} />
               <FieldDescription>Separate ingredients with new lines.</FieldDescription>
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
-              </Field>
-            )
-            } } />
-          </FieldGroup>
-          <FieldGroup>
-            <Controller
-            name="instructions"
-            control={form.control}
-            render={({field, fieldState}) => {
-            return (
+              {fieldState.error && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )} />
+          <Controller name="instructions" control={form.control} render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <Textarea 
-                id={field.name} 
-                name={field.name} 
-                required
-                defaultValue=""
-                placeholder="Instructions"
-                autoComplete="off"
-                aria-invalid={fieldState.invalid} />
+              <FieldLabel htmlFor={field.name}>Instructions</FieldLabel>
+              <Textarea {...field} id={field.name} placeholder="One step per line" aria-invalid={fieldState.invalid} />
               <FieldDescription>Separate instructions with new lines.</FieldDescription>
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
-              </Field>
-            )
-            } } />
-          </FieldGroup>
-          </form>
-        </CardContent>
-        <CardFooter>
-          <Field orientation="horizontal">
-            <Button type="submit" className="max-w-xl grow">Submit</Button>
-            <Button onClick={() => form.reset()} variant="outline" className="max-w-xl grow">Reset</Button>
-          </Field>
-        </CardFooter>
-      </Card>
-    )
-
+              {fieldState.error && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )} />
+        </form>
+      </CardContent>
+      <CardFooter className="gap-3">
+        <Button type="submit" form="new-recipe-form" className="grow" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? "Saving…" : "Submit"}
+        </Button>
+        <Button type="button" onClick={() => form.reset()} variant="outline" className="grow">Reset</Button>
+      </CardFooter>
+    </Card>
+  );
 }
-  
-
-
