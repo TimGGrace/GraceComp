@@ -98,7 +98,10 @@ export default function Header() {
             return null;
           })}
           {isAuthenticated? <Link to="/newRecipe">Add</Link> : null}
-          {isAuthenticated && isAdmin ? <Link to="/admin">Admin</Link> : null}
+          {isAuthenticated && isAdmin ? <>
+            <Link to="/admin">Admin</Link>
+            <Link to="/removeRecipe">Remove recipe</Link>
+          </> : null}
         </nav>
         <div className="flex gap-4">
           <div className="flex items-center gap-2">
