@@ -36,17 +36,24 @@ const baseUrl = getEnv("BETTER_AUTH_URL")
   ?? (process.env.NODE_ENV === "production" ? "https://food.tgrace.dev" : "http://localhost:3001");
 const googleClientId = getEnv("VITE_GOOGLE_CLIENT_ID") ?? "";
 const googleClientSecret = getEnv("VITE_GOOGLE_CLIENT_SECRET") ?? "";
-const allowedUsersFilePath = getEnv("VITE_ALLOWED_USERS_FILE") ?? "./src/auth/allowed-users.json";
+const allowedUsersFilePath = getEnv("VITE_ALLOWED_USERS_FILE");
 const authSecret = getEnv("BETTER_AUTH_SECRET") ?? getEnv("VITE_BETTER_AUTH_SECRET") ?? "gracecomp-local-development-secret";
 
 export function resolveAllowedUsersFilePath() {
-  if (!allowedUsersFilePath) {
-    return path.resolve(process.cwd(), "src/auth/allowed-users.json");
+  if (allowedUsersFilePath) {
+    return path.isAbsolute(allowedUsersFilePath)
+      ? allowedUsersFilePath
+      : path.resolve(process.cwd(), allowedUsersFilePath);
   }
 
-  return path.isAbsolute(allowedUsersFilePath)
-    ? allowedUsersFilePath
-    : path.resolve(process.cwd(), allowedUsersFilePath);
+  // The app runs with either the workspace directory (apps/web) or the
+  // monorepo root as its working directory, depending on the command used.
+  const candidates = [
+    path.resolve(process.cwd(), "apps/web/src/auth/allowed-users.json"),
+    path.resolve(process.cwd(), "src/auth/allowed-users.json"),
+  ];
+
+  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
 }
 
 type AllowedUsersFile = {
