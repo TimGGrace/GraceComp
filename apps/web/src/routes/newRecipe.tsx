@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -19,8 +19,13 @@ const formSchema = z.object({
   section: z.string().trim().min(1, "Recipe section cannot be blank."),
   creditAuthor: z.string(),
   creditLink: z.string(),
-  ingredients: z.string().trim().min(1, "Ingredients cannot be blank."),
+  ingredients: z.array(z.object({ name: z.string(), items: z.string() })).min(1),
   instructions: z.string().trim().min(1, "Instructions cannot be blank."),
+}).superRefine((value, context) => {
+  value.ingredients.forEach((section, index) => {
+    if (!section.items.trim()) context.addIssue({ code: "custom", path: ["ingredients", index, "items"], message: "Ingredients cannot be blank." });
+    if (value.ingredients.length > 1 && !section.name.trim()) context.addIssue({ code: "custom", path: ["ingredients", index, "name"], message: "A title is required when there are multiple ingredient sections." });
+  });
 });
 
 type RecipeFormValues = z.infer<typeof formSchema>;
@@ -51,8 +56,10 @@ function NewRecipeForm() {
   const navigate = useNavigate();
   const form = useForm<RecipeFormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { title: "", section: "", creditAuthor: "", creditLink: "", ingredients: "", instructions: "" },
+    defaultValues: { title: "", section: "", creditAuthor: "", creditLink: "", ingredients: [{ name: "", items: "" }], instructions: "" },
   });
+  const ingredientSections = useFieldArray({ control: form.control, name: "ingredients" });
+  const ingredientValues = useWatch({ control: form.control, name: "ingredients" });
 
   const onSubmit = async (value: RecipeFormValues) => {
     try {
@@ -112,14 +119,33 @@ function NewRecipeForm() {
             </FieldGroup>
           </FieldSet>
           <Separator />
-          <Controller name="ingredients" control={form.control} render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Ingredients</FieldLabel>
-              <Textarea {...field} id={field.name} placeholder="One ingredient per line" aria-invalid={fieldState.invalid} />
-              <FieldDescription>Separate ingredients with new lines.</FieldDescription>
-              {fieldState.error && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )} />
+          <FieldSet>
+            <FieldDescription>Ingredients</FieldDescription>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {ingredientSections.fields.map((section, index) => (
+                <div key={section.id} className="space-y-3 rounded-md border p-4">
+                  {ingredientSections.fields.length > 1 && <Controller name={`ingredients.${index}.name`} control={form.control} render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor={field.name}>Section title</FieldLabel>
+                      <Input {...field} id={field.name} placeholder="e.g. Dressing" aria-invalid={fieldState.invalid} />
+                      {fieldState.error && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )} />}
+                  <Controller name={`ingredients.${index}.items`} control={form.control} render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor={field.name}>Ingredients</FieldLabel>
+                      <Textarea {...field} id={field.name} placeholder="One ingredient per line" aria-invalid={fieldState.invalid} />
+                      <FieldDescription>Separate ingredients with new lines.</FieldDescription>
+                      {fieldState.error && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )} />
+                  {ingredientSections.fields.length > 1 && <Button type="button" variant="outline" onClick={() => ingredientSections.remove(index)}>Remove section</Button>}
+                </div>
+              ))}
+            </div>
+            <Button type="button" variant="outline" onClick={() => ingredientSections.append({ name: "", items: "" })}>Add ingredient section</Button>
+            {ingredientValues?.length === 1 && <FieldDescription>A section title is optional when there is only one section.</FieldDescription>}
+          </FieldSet>
           <Controller name="instructions" control={form.control} render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={field.name}>Instructions</FieldLabel>

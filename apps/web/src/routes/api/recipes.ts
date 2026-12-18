@@ -10,8 +10,13 @@ const recipeInput = z.object({
   section: z.string().trim().min(1).max(100),
   creditAuthor: z.string().trim().max(200),
   creditLink: z.string().trim().url().or(z.literal("")),
-  ingredients: z.string().trim().min(1).max(20_000),
+  ingredients: z.array(z.object({ name: z.string().max(200), items: z.string().max(20_000) })).min(1).max(20),
   instructions: z.string().trim().min(1).max(20_000),
+}).superRefine((value, context) => {
+  value.ingredients.forEach((ingredient, index) => {
+    if (!ingredient.items.trim()) context.addIssue({ code: "custom", path: ["ingredients", index, "items"], message: "Ingredients cannot be blank." });
+    if (value.ingredients.length > 1 && !ingredient.name.trim()) context.addIssue({ code: "custom", path: ["ingredients", index, "name"], message: "Section titles are required when there are multiple sections." });
+  });
 });
 
 function getRecipesDirectory() {
@@ -96,7 +101,9 @@ export const Route = createFileRoute("/api/recipes")({
 function toStoredRecipe(input: z.infer<typeof recipeInput>) {
   return {
     name: input.title,
-    ingredients: input.ingredients.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+    ingredients: input.ingredients.length === 1
+      ? input.ingredients[0].items.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+      : input.ingredients.map((section) => ({ name: section.name.trim(), ingredients: section.items.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) })),
     instructions: input.instructions.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
     ...(input.creditAuthor || input.creditLink
       ? { reference: { author: input.creditAuthor, weblink: input.creditLink } }
