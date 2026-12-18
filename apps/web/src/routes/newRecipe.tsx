@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -54,12 +54,36 @@ function RouteComponent() {
 
 function NewRecipeForm() {
   const navigate = useNavigate();
+  const [recipeSections, setRecipeSections] = useState<string[]>([]);
   const form = useForm<RecipeFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { title: "", section: "", creditAuthor: "", creditLink: "", ingredients: [{ name: "", items: "" }], instructions: "" },
   });
   const ingredientSections = useFieldArray({ control: form.control, name: "ingredients" });
   const ingredientValues = useWatch({ control: form.control, name: "ingredients" });
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/recipes")
+      .then(async (response) => {
+        if (!response.ok) return [];
+        const collections: unknown = await response.json();
+        if (!Array.isArray(collections)) return [];
+        return collections
+          .map((collection) => {
+            if (!collection || typeof collection !== "object") return "";
+            const record = collection as { title?: unknown; heading?: unknown };
+            const title = record.heading ?? record.title;
+            return typeof title === "string" ? title.trim() : "";
+          })
+          .filter(Boolean);
+      })
+      .then((sections: string[]) => {
+        if (active) setRecipeSections([...new Set(sections)].sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   const onSubmit = async (value: RecipeFormValues) => {
     try {
@@ -100,7 +124,10 @@ function NewRecipeForm() {
               <Controller name="section" control={form.control} render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor={field.name}>Recipe section</FieldLabel>
-                  <Input {...field} id={field.name} placeholder="Recipe section" aria-invalid={fieldState.invalid} />
+                  <Input {...field} id={field.name} list="recipe-section-options" placeholder="Choose or type a recipe section" aria-invalid={fieldState.invalid} />
+                  <datalist id="recipe-section-options">
+                    {recipeSections.map((section) => <option key={section} value={section} />)}
+                  </datalist>
                   {fieldState.error && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )} />
