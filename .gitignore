@@ -51,4 +51,4 @@ tmp
 temp
 LINUX_APACHE_DEPLOYMENT.md
 *allowed-users.json
-*recipes/*
+**/recipes/**
