@@ -8,6 +8,14 @@ type Entry = { id: string; filename: string; index: number; heading: string; rec
 type Values = { title: string; creditAuthor: string; creditLink: string; ingredients: { name: string; items: string }[]; instructions: string };
 const blank: Values = { title: "", creditAuthor: "", creditLink: "", ingredients: [{ name: "", items: "" }], instructions: "" };
 const lines = (v: unknown) => Array.isArray(v) ? v.join("\n") : typeof v === "string" ? v : "";
+async function responseJson(response: Response): Promise<unknown> {
+  try {
+    const text = await response.text();
+    return text ? JSON.parse(text) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export const Route = createFileRoute("/editRecipe")({ component: EditRecipePage });
 function EditRecipePage() {
@@ -26,7 +34,9 @@ function EditRecipePage() {
     void fetch("/api/edit-recipes").then(async (r) => {
       if (r.status === 403) { void navigate({ to: "/", replace: true }); return []; }
       if (!r.ok) throw new Error("Could not load recipes.");
-      return await r.json() as Entry[];
+      const result = await responseJson(r);
+      if (!Array.isArray(result)) throw new Error("Could not load recipes.");
+      return result as Entry[];
     }).then(setEntries).catch((e) => toast.error(e instanceof Error ? e.message : "Could not load recipes.")).finally(() => setLoading(false));
   }, [isPending, navigate, session?.user]);
 
@@ -35,8 +45,14 @@ function EditRecipePage() {
   const loadSelected = (entry?: Entry) => {
     if (!entry) { setValues(blank); return; }
     const ingredients = entry.recipe.ingredients ?? [];
+    const hasNamedSections = ingredients.some((x: any) => !Array.isArray(x) && typeof x === "object" && x !== null && typeof x.name === "string" && x.name.trim());
+    const ingredientValues = ingredients.length === 0
+      ? blank.ingredients
+      : hasNamedSections
+        ? ingredients.map((x: any) => Array.isArray(x) ? { name: "", items: lines(x) } : typeof x === "string" ? { name: "", items: x } : { name: x.name ?? "", items: lines(x.items ?? x.ingredients) })
+        : [{ name: "", items: ingredients.flatMap((x: any) => Array.isArray(x) ? x : typeof x === "string" ? [x] : Array.isArray(x?.ingredients) ? x.ingredients : typeof x?.items === "string" ? [x.items] : []).join("\n") }];
     setValues({ title: entry.recipe.name, creditAuthor: entry.recipe.reference?.author ?? "", creditLink: entry.recipe.reference?.weblink ?? "",
-      ingredients: ingredients.length > 0 ? ingredients.map((x: any) => Array.isArray(x) ? { name: "", items: lines(x) } : typeof x === "string" ? { name: "", items: x } : { name: x.name ?? "", items: lines(x.items ?? x.ingredients) }) : blank.ingredients,
+      ingredients: ingredientValues,
       instructions: lines(entry.recipe.steps ?? entry.recipe.instructions) });
   };
   const change = (key: keyof Values, value: any) => setValues((old) => ({ ...old, [key]: value }));
@@ -46,8 +62,9 @@ function EditRecipePage() {
     setSaving(true);
     try {
       const response = await fetch("/api/edit-recipes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...values, filename: selected.filename, index: selected.index, name: selected.recipe.name }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not save recipe.");
+      const result = await responseJson(response) as { error?: unknown } | undefined;
+      if (!response.ok) throw new Error(typeof result?.error === "string" ? result.error : "Could not save recipe.");
+      if (!result || typeof result !== "object") throw new Error("Could not confirm the recipe was saved. Refresh and check before trying again.");
       toast.success("Recipe updated."); setConfirming(false);
       const updated = { ...selected, recipe: { ...selected.recipe, name: values.title } };
       setEntries((old) => old.map((x) => x.id === selected.id ? updated : x)); setSelectedId(updated.id);
