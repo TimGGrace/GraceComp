@@ -50,5 +50,6 @@ coverage
 tmp
 temp
 LINUX_APACHE_DEPLOYMENT.md
-allowed-users.json
-!apps/web/src/auth/allowed-users.json
+*allowed-users.json
+*recipes/*
+apps/web/src/auth/allowed-users.json
