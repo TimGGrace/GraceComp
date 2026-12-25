@@ -105,7 +105,7 @@ function AdminPage() {
     finally { setRemovingRecipe(false); }
   };
 
-  return <main id="display-area" className="flex gap-4 p-4 sm:max-w-xl direction:column">
+  return <main id="display-area" className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 p-4">
     <Card>
       <CardHeader><CardTitle>Manage allowed users</CardTitle></CardHeader>
       <CardContent className="space-y-6">
