@@ -1,1 +1,32 @@
 @import "@GraceRecipe/ui/globals.css";
+
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowfall__flake {
+  position: absolute;
+  top: -1rem;
+  left: var(--flake-left);
+  width: var(--flake-size);
+  height: var(--flake-size);
+  color: rgb(255 255 255 / 82%);
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 35%));
+  animation: snowfall-fall var(--flake-duration) linear var(--flake-delay) infinite;
+}
+
+@keyframes snowfall-fall {
+  to {
+    transform: translate3d(var(--flake-drift), calc(100vh + 2rem), 0) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall__flake {
+    animation-duration: 30s;
+  }
+}

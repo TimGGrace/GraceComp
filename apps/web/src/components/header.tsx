@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 
 import { authClient } from "../server/auth-client";
 import {Button} from "@GraceRecipe/ui/components/button";
-import {Moon, Sun} from "lucide-react"
+import {Moon, Snowflake, Sun} from "lucide-react"
 import {useTheme} from "@/components/theme-provider"
 
 function DarkmodeButton () {
@@ -12,6 +13,28 @@ function DarkmodeButton () {
   return theme==="light"
       ?<Button variant="ghost" onClick={() => setTheme("dark")}><Sun className="h-[1.2rem] w-[1.2rem]"/></Button>
       :<Button variant="ghost" onClick={() => setTheme("light")}><Moon className="h-[1.2rem] w-[1.2rem]"/></Button>
+}
+
+function Snowfall({ active }: { active: boolean }) {
+  if (!active) return null;
+
+  return (
+    <div className="snowfall" aria-hidden="true">
+      {Array.from({ length: 44 }, (_, index) => (
+        <Snowflake
+          className="snowfall__flake"
+          key={index}
+          style={{
+            "--flake-left": `${(index * 37 + 11) % 100}%`,
+            "--flake-delay": `${-((index * 7) % 18)}s`,
+            "--flake-duration": `${12 + ((index * 13) % 12)}s`,
+            "--flake-size": `${10 + ((index * 5) % 15)}px`,
+            "--flake-drift": `${((index * 19) % 81) - 40}px`,
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+  );
 }
 
 export default function Header() {
@@ -23,6 +46,7 @@ export default function Header() {
   const { data: session, isPending, refetch } = authClient.useSession();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [snowfallActive, setSnowfallActive] = useState(false);
 
   useEffect(() => {
     if (!session?.user) { setIsAdmin(false); return; }
@@ -117,10 +141,21 @@ export default function Header() {
           </div>
           <div className="flex gap-1">
             <DarkmodeButton />
+            <Button
+              variant="ghost"
+              type="button"
+              aria-label={snowfallActive ? "Turn snowfall off" : "Turn snowfall on"}
+              aria-pressed={snowfallActive}
+              title={snowfallActive ? "Turn snowfall off" : "Turn snowfall on"}
+              onClick={() => setSnowfallActive((active) => !active)}
+            >
+              <Snowflake className="h-[1.2rem] w-[1.2rem]" />
+            </Button>
           </div>
         </div>
       </div>
       <hr />
+      <Snowfall active={snowfallActive} />
     </div>
   );
 }
