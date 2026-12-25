@@ -98,6 +98,15 @@ export async function addAllowedEmail(email: string) {
   await writeFile(filePath, `${JSON.stringify({ ...parsed, allowedUsers, admin }, null, 2)}\n`, "utf8");
 }
 
+export async function removeAllowedEmail(email: string) {
+  const filePath = resolveAllowedUsersFilePath();
+  const parsed = getAllowedUsersFile();
+  const allowedUsers = normalizeEmails(parsed.allowedUsers ?? parsed.allowedEmails).filter((allowed) => allowed !== email);
+  const admin = normalizeEmails(parsed.admin);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, `${JSON.stringify({ ...parsed, allowedUsers, admin }, null, 2)}\n`, "utf8");
+}
+
 export function isAllowedEmail(email?: string | null) {
   if (!email) return false;
   return getAllowedUsers().includes(email.trim().toLowerCase());

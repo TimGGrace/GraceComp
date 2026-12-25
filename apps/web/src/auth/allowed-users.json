@@ -1,4 +1,4 @@
 {
-  "allowedUsers": [],
-  "admin": []
+  "allowedUsers": ["vralka@gmail.com"],
+  "admin": ["timggrace@gmail.com"]
 }
